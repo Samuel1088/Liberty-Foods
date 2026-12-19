@@ -10,6 +10,8 @@
     "db:init": "node HTML/db/database.js"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@vercel/blob": "^3.0.0",
     "axios": "^1.13.5",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",

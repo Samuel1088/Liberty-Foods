@@ -255,7 +255,7 @@ const SHOP_CSP = [
     "script-src 'self' https://accounts.google.com https://js.paystack.co https://unpkg.com https://code.jquery.com https://cdn.jsdelivr.net https://maxcdn.bootstrapcdn.com",
     "style-src 'self' 'unsafe-inline' https://maxcdn.bootstrapcdn.com https://cdnjs.cloudflare.com https://unpkg.com https://accounts.google.com https://paystack.com",
     "font-src 'self' https://cdnjs.cloudflare.com",
-    "img-src 'self' data: https://*.tile.openstreetmap.org https://*.googleusercontent.com https://unpkg.com",
+    "img-src 'self' data: https://*.tile.openstreetmap.org https://*.googleusercontent.com https://unpkg.com https://*.public.blob.vercel-storage.com https://*.blob.vercel-storage.com",
     "connect-src 'self' https://api.paystack.co https://accounts.google.com",
     "frame-src 'self' https://checkout.paystack.com https://accounts.google.com",
     "object-src 'none'",
@@ -269,7 +269,7 @@ const ADMIN_CSP = [
     "script-src 'self' https://cdn.jsdelivr.net",
     "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com",
     "font-src 'self' https://cdnjs.cloudflare.com",
-    "img-src 'self' data:",
+    "img-src 'self' data: https://*.public.blob.vercel-storage.com https://*.blob.vercel-storage.com",
     "connect-src 'self'",
     "frame-src 'none'",
     "object-src 'none'",
@@ -375,9 +375,9 @@ function applyBaseSecurity(app, allowedOrigins, extraBlockedPrefixes = [], { all
     });
 }
 
-function issuePortalToken(user, portal) {
+async function issuePortalToken(user, portal) {
     const jti = crypto.randomUUID();
-    const cutoff = db.getUserTokenCutoff(user.id);
+    const cutoff = await db.getUserTokenCutoff(user.id);
     const iatMs = Math.max(Date.now(), cutoff + 1);
     return jwt.sign(
         { id: user.id, name: user.name, email: user.email, role: user.role, portal, jti, iatMs },
@@ -387,7 +387,7 @@ function issuePortalToken(user, portal) {
 }
 
 function createAuthMiddleware(requiredPortal) {
-    return (req, res, next) => {
+    return async (req, res, next) => {
         const authHeader = req.headers.authorization;
         if (!authHeader || !authHeader.startsWith('Bearer ')) {
             return res.status(401).json({ message: 'Authentication token required' });
@@ -398,14 +398,14 @@ function createAuthMiddleware(requiredPortal) {
             if (decoded.portal !== requiredPortal) {
                 return res.status(403).json({ message: 'Token is not valid for this portal' });
             }
-            if (decoded.jti && db.isTokenRevoked(decoded.jti)) {
+            if (decoded.jti && await db.isTokenRevoked(decoded.jti)) {
                 return res.status(401).json({ message: 'Session has been logged out' });
             }
             const issuedAtMs = decoded.iatMs || (decoded.iat ? decoded.iat * 1000 : 0);
-            if (db.isTokenBeforeCutoff(decoded.id, issuedAtMs)) {
+            if (await db.isTokenBeforeCutoff(decoded.id, issuedAtMs)) {
                 return res.status(401).json({ message: 'Session invalidated. Please sign in again.' });
             }
-            const currentUser = db.findUserById(decoded.id);
+            const currentUser = await db.findUserById(decoded.id);
             if (!currentUser) {
                 return res.status(401).json({ message: 'User account no longer exists' });
             }
@@ -521,7 +521,7 @@ shopApp.post('/api/signup', authLimiter, async (req, res) => {
             return res.status(400).json({ success: false, message: strength.message });
         }
 
-        const existingUser = db.findUserByEmail(normalizedEmail);
+        const existingUser = await db.findUserByEmail(normalizedEmail);
         if (existingUser) {
             return res.status(400).json({ message: 'User already exists' });
         }
@@ -533,7 +533,7 @@ shopApp.post('/api/signup', authLimiter, async (req, res) => {
             { expiresIn: '1d', algorithm: 'HS256' }
         );
 
-        db.createUser({
+        await db.createUser({
             name: trimmedName,
             email: normalizedEmail,
             password: hashedPassword,
@@ -564,7 +564,7 @@ shopApp.post('/api/login', authLimiter, async (req, res) => {
             return res.status(400).json({ message: 'Email and password are required' });
         }
 
-        const user = db.findUserByEmail(email.trim());
+        const user = await db.findUserByEmail(email.trim());
         if (!user) return res.status(400).json({ message: 'Invalid credentials' });
         if (!user.password) return res.status(400).json({ message: 'Please login with Google' });
 
@@ -579,7 +579,7 @@ shopApp.post('/api/login', authLimiter, async (req, res) => {
             return res.status(400).json({ message: 'Please verify your email first' });
         }
 
-        const token = issuePortalToken(user, 'shop');
+        const token = await issuePortalToken(user, 'shop');
         res.json({
             success: true,
             token,
@@ -592,19 +592,19 @@ shopApp.post('/api/login', authLimiter, async (req, res) => {
 });
 
 // Verify Email (Single-use token check)
-shopApp.get('/api/verify/:token', authLimiter, (req, res) => {
+shopApp.get('/api/verify/:token', authLimiter, async (req, res) => {
     try {
         const { token } = req.params;
         const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
         if (decoded.purpose !== 'email_verify') {
             return res.status(400).send('Invalid verification token');
         }
-        const user = db.findUserByEmail(decoded.email);
+        const user = await db.findUserByEmail(decoded.email);
         if (!user || user.is_verified || user.verification_token !== token) {
             return res.status(400).send('Invalid or already used verification token');
         }
 
-        db.verifyUserEmail(decoded.email);
+        await db.verifyUserEmail(decoded.email);
         res.send('<h1>Account Verified! You can now login on the website.</h1><p><a href="/">Return to Shop</a></p>');
     } catch (error) {
         res.status(400).send('Invalid or expired token');
@@ -633,17 +633,17 @@ shopApp.post('/api/google-login', authLimiter, async (req, res) => {
             return res.status(400).json({ message: 'Verified Google email is required.' });
         }
 
-        let user = db.findUserByEmail(email);
+        let user = await db.findUserByEmail(email);
         if (user) {
             if (user.role === 'admin') {
                 return res.status(403).json({ message: 'Admin accounts cannot access the shop portal. Use the admin portal domain.' });
             }
             if (!user.google_id) {
-                db.linkGoogleAccount(user.id, googleId);
-                user = db.findUserById(user.id);
+                await db.linkGoogleAccount(user.id, googleId);
+                user = await db.findUserById(user.id);
             }
         } else {
-            user = db.createUser({
+            user = await db.createUser({
                 name: String(name || email.split('@')[0]).trim().slice(0, 100),
                 email,
                 googleId,
@@ -652,7 +652,7 @@ shopApp.post('/api/google-login', authLimiter, async (req, res) => {
             });
         }
 
-        const token = issuePortalToken(user, 'shop');
+        const token = await issuePortalToken(user, 'shop');
         res.json({
             success: true,
             token,
@@ -664,10 +664,10 @@ shopApp.post('/api/google-login', authLimiter, async (req, res) => {
     }
 });
 
-shopApp.post('/api/logout', apiLimiter, shopAuthMiddleware, (req, res) => {
+shopApp.post('/api/logout', apiLimiter, shopAuthMiddleware, async (req, res) => {
     const { jti, exp } = req.tokenDecoded || {};
     if (jti) {
-        db.revokeToken(jti, exp ? exp * 1000 : Date.now() + 7 * 24 * 60 * 60 * 1000);
+        await db.revokeToken(jti, exp ? exp * 1000 : Date.now() + 7 * 24 * 60 * 60 * 1000);
     }
     res.json({ success: true, message: 'Logged out' });
 });
@@ -676,11 +676,11 @@ shopApp.get('/api/me', apiLimiter, shopAuthMiddleware, (req, res) => {
     res.json({ success: true, user: req.user });
 });
 
-shopApp.get('/api/products', apiLimiter, (req, res) => {
+shopApp.get('/api/products', apiLimiter, async (req, res) => {
     try {
         const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 100) : '';
         const category = typeof req.query.category === 'string' ? req.query.category.slice(0, 50) : '';
-        const products = db.listProducts({
+        const products = await db.listProducts({
             search,
             category,
             includeInactive: false
@@ -692,7 +692,7 @@ shopApp.get('/api/products', apiLimiter, (req, res) => {
     }
 });
 
-shopApp.post('/api/feedback', feedbackLimiter, (req, res) => {
+shopApp.post('/api/feedback', feedbackLimiter, async (req, res) => {
     try {
         const { name, message } = req.body;
         if (typeof name !== 'string' || typeof message !== 'string') {
@@ -703,7 +703,7 @@ shopApp.post('/api/feedback', feedbackLimiter, (req, res) => {
         if (!cleanName || !cleanMessage) {
             return res.status(400).json({ success: false, message: 'Name and message cannot be empty' });
         }
-        const entry = db.createFeedback({ name: cleanName, message: cleanMessage });
+        const entry = await db.createFeedback({ name: cleanName, message: cleanMessage });
         res.status(201).json({ success: true, message: 'Thank you for your feedback!', feedback: entry });
     } catch (error) {
         console.error('Create feedback error:', error.message);
@@ -738,7 +738,7 @@ shopApp.get('/api/reverse-geocode', geocodeLimiter, async (req, res) => {
     }
 });
 
-shopApp.post('/api/initiate-payment', paymentLimiter, shopAuthMiddleware, (req, res) => {
+shopApp.post('/api/initiate-payment', paymentLimiter, shopAuthMiddleware, async (req, res) => {
     const { email, deliveryLocation, cart } = req.body;
     const userId = req.user.id;
 
@@ -752,27 +752,32 @@ shopApp.post('/api/initiate-payment', paymentLimiter, shopAuthMiddleware, (req, 
     }
 
     const verifiedItems = [];
-    for (const rawItem of cart) {
-        if (!rawItem || typeof rawItem !== 'object') {
-            return res.status(400).json({ success: false, message: 'Invalid cart item' });
+    try {
+        for (const rawItem of cart) {
+            if (!rawItem || typeof rawItem !== 'object') {
+                return res.status(400).json({ success: false, message: 'Invalid cart item' });
+            }
+            const qty = Number(rawItem.quantity);
+            if (!Number.isInteger(qty) || qty <= 0 || qty > 1000) {
+                return res.status(400).json({ success: false, message: 'Invalid item quantity in cart' });
+            }
+            const product = rawItem.id ? await db.getProductById(Number(rawItem.id)) : null;
+            if (!product || !product.is_active) {
+                return res.status(400).json({ success: false, message: 'Selected product is unavailable' });
+            }
+            if (product.stock < qty) {
+                return res.status(400).json({ success: false, message: `Insufficient stock for "${product.name}" (${product.stock} left)` });
+            }
+            verifiedItems.push({
+                id: product.id,
+                name: product.name,
+                price: product.price,
+                quantity: qty
+            });
         }
-        const qty = Number(rawItem.quantity);
-        if (!Number.isInteger(qty) || qty <= 0 || qty > 1000) {
-            return res.status(400).json({ success: false, message: 'Invalid item quantity in cart' });
-        }
-        const product = rawItem.id ? db.getProductById(Number(rawItem.id)) : null;
-        if (!product || !product.is_active) {
-            return res.status(400).json({ success: false, message: 'Selected product is unavailable' });
-        }
-        if (product.stock < qty) {
-            return res.status(400).json({ success: false, message: `Insufficient stock for "${product.name}" (${product.stock} left)` });
-        }
-        verifiedItems.push({
-            id: product.id,
-            name: product.name,
-            price: product.price,
-            quantity: qty
-        });
+    } catch (error) {
+        console.error('Initiate payment validation error:', error.message);
+        return res.status(500).json({ success: false, message: 'Failed to validate cart items' });
     }
 
     const authoritativeTotal = Number(
@@ -852,7 +857,7 @@ shopApp.post('/api/verify-payment', paymentLimiter, shopAuthMiddleware, async (r
             return res.status(400).json({ message: 'Transaction reference is required' });
         }
 
-        const existingOrder = db.findOrderByRef(reference);
+        const existingOrder = await db.findOrderByRef(reference);
         if (existingOrder) {
             if (existingOrder.user_id !== req.user.id) {
                 return res.status(403).json({ success: false, message: 'Transaction does not belong to current user' });
@@ -870,7 +875,7 @@ shopApp.post('/api/verify-payment', paymentLimiter, shopAuthMiddleware, async (r
                 return res.status(403).json({ success: false, message: 'Transaction does not belong to current user' });
             }
 
-            const order = db.createOrder({
+            const order = await db.createOrder({
                 userId: pending.userId,
                 customerEmail: pending.email,
                 deliveryLocation: pending.deliveryLocation || '',
@@ -927,7 +932,7 @@ shopApp.post('/api/verify-payment', paymentLimiter, shopAuthMiddleware, async (r
             }
             const totalAmount = data.amount / 100;
 
-            const order = db.createOrder({
+            const order = await db.createOrder({
                 userId: req.user.id,
                 customerEmail: data.customer?.email || '',
                 deliveryLocation: String(deliveryLocation).trim().slice(0, 300),
@@ -949,9 +954,9 @@ shopApp.post('/api/verify-payment', paymentLimiter, shopAuthMiddleware, async (r
     }
 });
 
-shopApp.get('/api/cart', apiLimiter, shopAuthMiddleware, (req, res) => {
+shopApp.get('/api/cart', apiLimiter, shopAuthMiddleware, async (req, res) => {
     try {
-        const items = db.getUserCart(req.user.id);
+        const items = await db.getUserCart(req.user.id);
         res.json({ success: true, items });
     } catch (error) {
         console.error('Get cart error:', error.message);
@@ -959,10 +964,10 @@ shopApp.get('/api/cart', apiLimiter, shopAuthMiddleware, (req, res) => {
     }
 });
 
-shopApp.put('/api/cart', apiLimiter, shopAuthMiddleware, (req, res) => {
+shopApp.put('/api/cart', apiLimiter, shopAuthMiddleware, async (req, res) => {
     try {
         const rawItems = Array.isArray(req.body.items) ? req.body.items : [];
-        const items = db.replaceUserCart(req.user.id, rawItems.slice(0, 100));
+        const items = await db.replaceUserCart(req.user.id, rawItems.slice(0, 100));
         res.json({ success: true, items });
     } catch (error) {
         console.error('Save cart error:', error.message);
@@ -970,10 +975,10 @@ shopApp.put('/api/cart', apiLimiter, shopAuthMiddleware, (req, res) => {
     }
 });
 
-shopApp.post('/api/cart/merge', apiLimiter, shopAuthMiddleware, (req, res) => {
+shopApp.post('/api/cart/merge', apiLimiter, shopAuthMiddleware, async (req, res) => {
     try {
         const rawItems = Array.isArray(req.body.items) ? req.body.items : [];
-        const items = db.mergeUserCart(req.user.id, rawItems.slice(0, 100));
+        const items = await db.mergeUserCart(req.user.id, rawItems.slice(0, 100));
         res.json({ success: true, items });
     } catch (error) {
         console.error('Merge cart error:', error.message);
@@ -981,9 +986,9 @@ shopApp.post('/api/cart/merge', apiLimiter, shopAuthMiddleware, (req, res) => {
     }
 });
 
-shopApp.delete('/api/cart', apiLimiter, shopAuthMiddleware, (req, res) => {
+shopApp.delete('/api/cart', apiLimiter, shopAuthMiddleware, async (req, res) => {
     try {
-        db.clearUserCart(req.user.id);
+        await db.clearUserCart(req.user.id);
         res.json({ success: true, items: [] });
     } catch (error) {
         console.error('Clear cart error:', error.message);
@@ -991,9 +996,9 @@ shopApp.delete('/api/cart', apiLimiter, shopAuthMiddleware, (req, res) => {
     }
 });
 
-shopApp.get('/api/orders', apiLimiter, shopAuthMiddleware, (req, res) => {
+shopApp.get('/api/orders', apiLimiter, shopAuthMiddleware, async (req, res) => {
     try {
-        const orders = db.getOrdersByUserId(req.user.id);
+        const orders = await db.getOrdersByUserId(req.user.id);
         res.json({ success: true, orders });
     } catch (error) {
         console.error('Fetch orders error:', error.message);
@@ -1052,7 +1057,7 @@ adminApp.post('/api/login', authLimiter, async (req, res) => {
             return res.status(400).json({ message: 'Email and password are required' });
         }
 
-        const user = db.findUserByEmail(email.trim());
+        const user = await db.findUserByEmail(email.trim());
         if (!user) return res.status(400).json({ message: 'Invalid credentials' });
         if (!user.password) return res.status(400).json({ message: 'Password login not enabled for this account' });
 
@@ -1066,7 +1071,7 @@ adminApp.post('/api/login', authLimiter, async (req, res) => {
             return res.status(403).json({ message: 'Admin privileges required for this portal.' });
         }
 
-        const token = issuePortalToken(user, 'admin');
+        const token = await issuePortalToken(user, 'admin');
         res.json({
             success: true,
             token,
@@ -1078,10 +1083,10 @@ adminApp.post('/api/login', authLimiter, async (req, res) => {
     }
 });
 
-adminApp.post('/api/logout', adminLimiter, adminAuthMiddleware, (req, res) => {
+adminApp.post('/api/logout', adminLimiter, adminAuthMiddleware, async (req, res) => {
     const { jti, exp } = req.tokenDecoded || {};
     if (jti) {
-        db.revokeToken(jti, exp ? exp * 1000 : Date.now() + 7 * 24 * 60 * 60 * 1000);
+        await db.revokeToken(jti, exp ? exp * 1000 : Date.now() + 7 * 24 * 60 * 60 * 1000);
     }
     res.json({ success: true, message: 'Logged out' });
 });
@@ -1090,9 +1095,9 @@ adminApp.get('/api/me', adminLimiter, adminAuthMiddleware, (req, res) => {
     res.json({ success: true, user: req.user });
 });
 
-adminApp.get('/api/admin/stats', adminLimiter, adminAuthMiddleware, (req, res) => {
+adminApp.get('/api/admin/stats', adminLimiter, adminAuthMiddleware, async (req, res) => {
     try {
-        res.json({ success: true, stats: db.getDashboardStats() });
+        res.json({ success: true, stats: await db.getDashboardStats() });
     } catch (error) {
         console.error('Admin stats error:', error.message);
         res.status(500).json({ success: false, message: 'Failed to load database stats' });
@@ -1108,12 +1113,19 @@ function detectImageExtension(buffer) {
     return null;
 }
 
+const IMAGE_MIME_TYPES = {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp'
+};
+
 adminApp.post(
     '/api/admin/upload-image',
     adminLimiter,
     adminAuthMiddleware,
     express.raw({ type: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], limit: '5mb' }),
-    (req, res) => {
+    async (req, res) => {
         try {
             if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
                 return res.status(400).json({ success: false, message: 'No image data received' });
@@ -1122,8 +1134,16 @@ adminApp.post(
             if (!ext) {
                 return res.status(400).json({ success: false, message: 'Unsupported or invalid image file. Use PNG, JPG, WEBP, or GIF.' });
             }
-            fs.mkdirSync(UPLOADS_DIR, { recursive: true });
             const filename = `product-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`;
+            if (process.env.BLOB_READ_WRITE_TOKEN) {
+                const { put } = require('@vercel/blob');
+                const blob = await put(`uploads/${filename}`, req.body, {
+                    access: 'public',
+                    contentType: IMAGE_MIME_TYPES[ext] || 'application/octet-stream'
+                });
+                return res.status(201).json({ success: true, imageUrl: blob.url });
+            }
+            fs.mkdirSync(UPLOADS_DIR, { recursive: true });
             fs.writeFileSync(path.join(UPLOADS_DIR, filename), req.body);
             res.status(201).json({ success: true, imageUrl: `./IMG/uploads/${filename}` });
         } catch (error) {
@@ -1133,11 +1153,11 @@ adminApp.post(
     }
 );
 
-adminApp.get('/api/admin/products', adminLimiter, adminAuthMiddleware, (req, res) => {
+adminApp.get('/api/admin/products', adminLimiter, adminAuthMiddleware, async (req, res) => {
     try {
         const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 100) : '';
         const category = typeof req.query.category === 'string' ? req.query.category.slice(0, 50) : '';
-        const products = db.listProducts({
+        const products = await db.listProducts({
             search,
             category,
             includeInactive: true
@@ -1148,7 +1168,7 @@ adminApp.get('/api/admin/products', adminLimiter, adminAuthMiddleware, (req, res
     }
 });
 
-adminApp.post('/api/admin/products', adminLimiter, adminAuthMiddleware, (req, res) => {
+adminApp.post('/api/admin/products', adminLimiter, adminAuthMiddleware, async (req, res) => {
     try {
         const { name, category, price, stock, image_url, description, is_active } = req.body;
         if (typeof name !== 'string' || !name.trim() || price === undefined || Number.isNaN(Number(price)) || Number(price) < 0) {
@@ -1159,7 +1179,7 @@ adminApp.post('/api/admin/products', adminLimiter, adminAuthMiddleware, (req, re
             return res.status(400).json({ success: false, message: 'Stock must be a non-negative integer' });
         }
         const safeImage = isSafeImageUrl(image_url) ? image_url.trim() : './IMG/logo.png';
-        const product = db.createProduct({
+        const product = await db.createProduct({
             name: name.trim().slice(0, 120),
             category: (typeof category === 'string' ? category : 'General').trim().slice(0, 50) || 'General',
             price: Number(price),
@@ -1175,7 +1195,7 @@ adminApp.post('/api/admin/products', adminLimiter, adminAuthMiddleware, (req, re
     }
 });
 
-adminApp.put('/api/admin/products/:id', adminLimiter, adminAuthMiddleware, (req, res) => {
+adminApp.put('/api/admin/products/:id', adminLimiter, adminAuthMiddleware, async (req, res) => {
     try {
         const id = Number(req.params.id);
         if (!Number.isInteger(id)) return res.status(400).json({ success: false, message: 'Invalid product ID' });
@@ -1205,7 +1225,7 @@ adminApp.put('/api/admin/products/:id', adminLimiter, adminAuthMiddleware, (req,
             sanitizedUpdates.image_url = isSafeImageUrl(req.body.image_url) ? req.body.image_url.trim() : './IMG/logo.png';
         }
 
-        const updated = db.updateProduct(id, sanitizedUpdates);
+        const updated = await db.updateProduct(id, sanitizedUpdates);
         if (!updated) return res.status(404).json({ success: false, message: 'Product not found' });
 
         res.json({ success: true, product: updated });
@@ -1215,12 +1235,12 @@ adminApp.put('/api/admin/products/:id', adminLimiter, adminAuthMiddleware, (req,
     }
 });
 
-adminApp.delete('/api/admin/products/:id', adminLimiter, adminAuthMiddleware, (req, res) => {
+adminApp.delete('/api/admin/products/:id', adminLimiter, adminAuthMiddleware, async (req, res) => {
     try {
         const id = Number(req.params.id);
         if (!Number.isInteger(id)) return res.status(400).json({ success: false, message: 'Invalid product ID' });
 
-        const deleted = db.deleteProduct(id);
+        const deleted = await db.deleteProduct(id);
         if (!deleted) return res.status(404).json({ success: false, message: 'Product not found' });
 
         res.json({ success: true, message: 'Product deleted' });
@@ -1230,15 +1250,15 @@ adminApp.delete('/api/admin/products/:id', adminLimiter, adminAuthMiddleware, (r
     }
 });
 
-adminApp.get('/api/admin/orders', adminLimiter, adminAuthMiddleware, (req, res) => {
+adminApp.get('/api/admin/orders', adminLimiter, adminAuthMiddleware, async (req, res) => {
     try {
-        res.json({ success: true, orders: db.listAllOrders() });
+        res.json({ success: true, orders: await db.listAllOrders() });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Failed to list orders' });
     }
 });
 
-adminApp.patch('/api/admin/orders/:id/status', adminLimiter, adminAuthMiddleware, (req, res) => {
+adminApp.patch('/api/admin/orders/:id/status', adminLimiter, adminAuthMiddleware, async (req, res) => {
     try {
         const id = Number(req.params.id);
         if (!Number.isInteger(id)) return res.status(400).json({ success: false, message: 'Invalid order ID' });
@@ -1248,7 +1268,7 @@ adminApp.patch('/api/admin/orders/:id/status', adminLimiter, adminAuthMiddleware
         if (!allowedStatuses.includes(status)) {
             return res.status(400).json({ success: false, message: `Status must be one of: ${allowedStatuses.join(', ')}` });
         }
-        const order = db.updateOrderStatus(id, status);
+        const order = await db.updateOrderStatus(id, status);
         if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
         res.json({ success: true, order });
     } catch (error) {
@@ -1256,15 +1276,15 @@ adminApp.patch('/api/admin/orders/:id/status', adminLimiter, adminAuthMiddleware
     }
 });
 
-adminApp.get('/api/admin/users', adminLimiter, adminAuthMiddleware, (req, res) => {
+adminApp.get('/api/admin/users', adminLimiter, adminAuthMiddleware, async (req, res) => {
     try {
-        res.json({ success: true, users: db.listUsers() });
+        res.json({ success: true, users: await db.listUsers() });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Failed to list users' });
     }
 });
 
-adminApp.patch('/api/admin/users/:id', adminLimiter, adminAuthMiddleware, (req, res) => {
+adminApp.patch('/api/admin/users/:id', adminLimiter, adminAuthMiddleware, async (req, res) => {
     try {
         const id = Number(req.params.id);
         if (!Number.isInteger(id)) return res.status(400).json({ success: false, message: 'Invalid user ID' });
@@ -1279,10 +1299,10 @@ adminApp.patch('/api/admin/users/:id', adminLimiter, adminAuthMiddleware, (req, 
         if (id === req.user.id && role === 'customer') {
             return res.status(400).json({ success: false, message: 'You cannot remove your own admin role' });
         }
-        const updated = db.updateUserAdmin(id, { role, is_verified });
+        const updated = await db.updateUserAdmin(id, { role, is_verified });
         if (!updated) return res.status(404).json({ success: false, message: 'User not found' });
         if (role !== undefined) {
-            db.invalidateAllUserTokens(id);
+            await db.invalidateAllUserTokens(id);
         }
         res.json({ success: true, user: updated });
     } catch (error) {
@@ -1300,13 +1320,13 @@ adminApp.post('/api/admin/users/generate-admin', adminLimiter, adminAuthMiddlewa
         if (!EMAIL_REGEX.test(rawEmail)) {
             return res.status(400).json({ success: false, message: 'Please provide a valid email address' });
         }
-        if (db.findUserByEmail(rawEmail)) {
+        if (await db.findUserByEmail(rawEmail)) {
             return res.status(400).json({ success: false, message: 'A user with this email already exists' });
         }
 
         const generatedPassword = crypto.randomBytes(9).toString('base64url');
         const hash = await bcrypt.hash(generatedPassword, 12);
-        const user = db.createUser({
+        const user = await db.createUser({
             name: rawName || 'Admin Manager',
             email: rawEmail,
             password: hash,
@@ -1336,7 +1356,7 @@ adminApp.post('/api/admin/change-password', adminLimiter, adminAuthMiddleware, a
             return res.status(400).json({ success: false, message: strength.message });
         }
 
-        const fullUser = db.findUserAuthById(req.user.id);
+        const fullUser = await db.findUserAuthById(req.user.id);
         if (!fullUser || !fullUser.password) {
             return res.status(400).json({ success: false, message: 'Password change is unavailable for this account' });
         }
@@ -1347,9 +1367,9 @@ adminApp.post('/api/admin/change-password', adminLimiter, adminAuthMiddleware, a
         }
 
         const hash = await bcrypt.hash(newPassword, 12);
-        db.updateUserPassword(req.user.id, hash);
-        db.invalidateAllUserTokens(req.user.id);
-        const newToken = issuePortalToken(req.user, 'admin');
+        await db.updateUserPassword(req.user.id, hash);
+        await db.invalidateAllUserTokens(req.user.id);
+        const newToken = await issuePortalToken(req.user, 'admin');
         res.json({ success: true, token: newToken, message: 'Password updated successfully' });
     } catch (error) {
         console.error('Change password error:', error.message);
@@ -1384,20 +1404,20 @@ adminApp.post('/api/admin/auth-config', adminLimiter, adminAuthMiddleware, (req,
     }
 });
 
-adminApp.get('/api/admin/feedback', adminLimiter, adminAuthMiddleware, (req, res) => {
+adminApp.get('/api/admin/feedback', adminLimiter, adminAuthMiddleware, async (req, res) => {
     try {
-        res.json({ success: true, feedback: db.listFeedback() });
+        res.json({ success: true, feedback: await db.listFeedback() });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Failed to load feedback' });
     }
 });
 
-adminApp.delete('/api/admin/feedback/:id', adminLimiter, adminAuthMiddleware, (req, res) => {
+adminApp.delete('/api/admin/feedback/:id', adminLimiter, adminAuthMiddleware, async (req, res) => {
     try {
         const id = Number(req.params.id);
         if (!Number.isInteger(id)) return res.status(400).json({ success: false, message: 'Invalid feedback ID' });
 
-        const deleted = db.deleteFeedback(id);
+        const deleted = await db.deleteFeedback(id);
         if (!deleted) return res.status(404).json({ success: false, message: 'Feedback not found' });
         res.json({ success: true, message: 'Feedback deleted' });
     } catch (error) {
