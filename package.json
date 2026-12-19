@@ -1,0 +1,20 @@
+{
+  "name": "liberty-foods",
+  "version": "1.0.0",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "start": "node HTML/server.js",
+    "dev": "node --watch-path=HTML/server.js --watch-path=HTML/db HTML/server.js",
+    "db:init": "node HTML/db/database.js"
+  },
+  "dependencies": {
+    "axios": "^1.13.5",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "google-auth-library": "^11.4.1",
+    "jsonwebtoken": "^9.0.3"
+  }
+}

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Status - Liberty Foods</title>
+    <link href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { display: flex; align-items: center; justify-content: center; height: 100vh; background-color: #f8f9fa; }
+        .card { text-align: center; padding: 40px; border: none; }
+        .spinner-border { width: 3rem; height: 3rem; }
+    </style>
+</head>
+<body>
+    <div class="card shadow-lg" id="status-card">
+        <div id="loading-view">
+            <div class="spinner-border text-primary" role="status">
+                <span class="sr-only">Loading...</span>
+            </div>
+            <p class="mt-3 text-muted">Verifying your payment, please wait...</p>
+        </div>
+        <div id="success-view" style="display: none;">
+            <h1 class="text-success">Payment Successful!</h1>
+            <p>Your order has been placed. You can view it in the "My Orders" section.</p>
+            <a href="/Shop.html" class="btn btn-primary mt-3">Continue Shopping</a>
+        </div>
+        <div id="error-view" style="display: none;">
+            <h1 class="text-danger">Payment Failed</h1>
+            <p id="error-message">There was an issue verifying your payment. Please contact support if the amount was debited.</p>
+            <a href="/" class="btn btn-secondary mt-3">Return to Shop</a>
+        </div>
+    </div>
+
+    <script src="./js/success.js"></script>
+</body>
+</html>

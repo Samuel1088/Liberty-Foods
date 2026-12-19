@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LIBERTY FOODS</title>
+    <link rel="icon" type="image/png" href="./IMG/logo.png">
+    <!-- Bootstrap CSS -->
+    <link href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Animate.css for animations -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
+    <!-- Add Font Awesome CDN -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="./CSS/Index.css">
+    <!-- Google Sign-In -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <!-- Paystack Inline v2 -->
+    <script src="https://js.paystack.co/v2/inline.js" async></script>
+    <!-- Leaflet Map for Live Location Pin -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+</head>
+
+<body>
+
+    <div class="main-content">
+        <!-- Navigation Bar -->
+        <nav class="navbar navbar-expand-lg navbar-light bg-light sticky-top px-3 px-lg-4">
+            <a class="navbar-brand d-flex align-items-center mb-0 brand" href="#">
+                <img src="./IMG/logo.png" alt="Liberty Foods" class="brand-logo mr-2">
+                <span class="brand-text">LIBERTY FOODS</span>
+            </a>
+
+            <div class="d-flex align-items-center ml-auto order-lg-2">
+                <div class="nav-item dropdown mr-2 mr-lg-0">
+                    <a class="nav-link dropdown-toggle px-2 py-1" href="#" id="userDropdown" role="button"
+                        data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-haspopup="true"
+                        aria-expanded="false" aria-label="Account">
+                        <i class="fas fa-user-circle fa-lg"></i>
+                    </a>
+                    <div class="dropdown-menu dropdown-menu-right p-3 shadow user-dropdown-menu" aria-labelledby="userDropdown">
+                        <div id="user-profile-content">
+                            <!-- Content injected by JS -->
+                        </div>
+                    </div>
+                </div>
+                <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav"
+                    aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+            </div>
+
+            <div class="collapse navbar-collapse order-lg-1" id="navbarNav">
+                <ul class="navbar-nav ml-auto">
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button"
+                            data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            <i class="fas fa-envelope mr-1"></i> Contact Us
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarDropdown">
+                            <li><a class="dropdown-item" href="mailto:samuellartey1088@gmail.com">Via Email</a></li>
+                            <li><a class="dropdown-item" href="tel:+233556241088">Via Call</a></li>
+                            <li><a class="dropdown-item" href="https://wa.me/233556241088">Via WhatsApp</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+
+        <!-- Hero Showcase -->
+        <header class="showcase d-flex flex-column justify-content-center align-items-center text-white">
+            <div class="container text-center px-3">
+                <h1 class="display-3 hero-title animate__animated animate__fadeInDown">Freshness Delivered to Your Door</h1>
+                <p class="lead hero-subtitle animate__animated animate__fadeInUp">The finest selection of frozen meats and seafood.
+                </p>
+                <a href="#products" class="btn btn-primary btn-lg mt-3 animate__animated animate__zoomIn">Shop Now</a>
+            </div>
+        </header>
+
+        <main class="container my-5">
+            <!-- About Us Section -->
+            <section id="about" class="my-5">
+                <div class="row">
+                    <div class="col-md-8 offset-md-2 text-center">
+                        <h2>Why Choose Liberty Foods?</h2>
+                        <p class="lead">We are committed to providing our community with the highest quality frozen
+                            foods. From sourcing to delivery, we guarantee freshness and flavor in every bite. Your
+                            family deserves the best, and we're here to deliver it.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Testimonials -->
+            <section id="testimonials" class="bg-light py-5 my-5">
+                <div class="container">
+                    <h2 class="text-center mb-4">What Our Customers Say</h2>
+                    <div class="row align-items-center">
+                        <div class="col-md-8 text-center">
+                            <p class="font-italic">"The quality of the chicken is amazing! My family loves it. Will
+                                definitely order again."</p>
+                            <p><strong>- Happy Customer</strong></p>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card shadow-sm">
+                                <div class="card-body">
+                                    <h5 class="card-title text-center">Dear cherished customer, please say something
+                                    </h5>
+                                    <form id="feedback-form">
+                                        <input type="hidden" name="_subject" value="New Customer Feedback!">
+                                        <input type="hidden" name="_captcha" value="false">
+                                        <div class="form-group">
+                                            <input type="text" name="name" class="form-control" placeholder="Your Name"
+                                                required>
+                                        </div>
+                                        <div class="form-group">
+                                            <textarea name="message" class="form-control" rows="3"
+                                                placeholder="Your Message" required></textarea>
+                                        </div>
+                                        <button type="submit" class="btn btn-primary btn-block">Submit</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <h1 id="products" class="text-center mb-4">Shop the Best Deals</h1>
+
+            <!-- Search & Category Filter -->
+            <div class="row mb-4">
+                <div class="col-md-8 mb-2 mb-md-0">
+                    <input type="text" id="product-search" class="form-control" placeholder="Search for products...">
+                </div>
+                <div class="col-md-4">
+                    <select id="category-filter" class="form-control">
+                        <option value="All">All Categories</option>
+                        <option value="Poultry">Poultry</option>
+                        <option value="Meat">Meat</option>
+                        <option value="Seafood">Seafood</option>
+                        <option value="Processed">Processed</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="row" id="product-list">
+                <div class="col-12 text-center py-5 text-muted">Loading products from database...</div>
+            </div>
+        </main>
+
+        <!-- Floating Cart Button -->
+        <div class="dropdown" id="cart-button">
+            <button class="btn btn-primary rounded-circle position-relative" type="button" id="dropdownMenuButton"
+                data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                <i class="fas fa-shopping-bag"></i>
+                <span id="cart-badge" class="cart-badge">0</span>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end p-2 cart-dropdown-menu" aria-labelledby="dropdownMenuButton">
+                <div class="d-flex justify-content-between align-items-center px-3">
+                    <h6 class="dropdown-header p-0 m-0">Cart Summary</h6>
+                    <button type="button" class="close" aria-label="Close" id="close-cart-btn">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div id="cart-summary-items" style="max-height: 400px; overflow-y: auto;">
+                    <div class="text-center text-muted p-3">Cart is empty</div>
+                </div>
+                <div class="dropdown-divider"></div>
+                <div id="cart-footer" class="p-2"></div>
+            </div>
+        </div>
+
+        <footer>
+            <center>
+                <p>Thank you for choosing LIBERTY COLD STORE. We appreciate your patronage.</p>
+                <p>&copy 2024 LANGSTON LIMITED. All rights reserved</p>
+                <p><a href="#">Privacy Policy</a> | <a href="#">Terms of Service</a></p>
+            </center>
+        </footer>
+
+        <!-- Payment Modal -->
+        <div class="modal fade" id="paymentModal" tabindex="-1" aria-labelledby="paymentModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="paymentModalLabel">Checkout</h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-success small">
+                            <strong>Secure Payment:</strong> Payments are processed live and securely through Paystack (GHS).
+                        </div>
+                        <div class="grand-total-modal mb-3 h5">
+                            <!-- Grand total will be injected here by JS -->
+                        </div>
+
+                        <form id="payment-form">
+                            <div class="form-group">
+                                <label for="email-address">Email Address</label>
+                                <input type="email" class="form-control" id="email-address"
+                                    placeholder="you@example.com" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Live Delivery Location</label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control bg-light" id="delivery-location-display"
+                                        placeholder="Click 'Get Live Location' to share your GPS location" readonly required>
+                                    <div class="input-group-append">
+                                        <button type="button" class="btn btn-outline-primary" id="detect-location-btn">
+                                            <i class="fas fa-location-arrow"></i> Get Live Location
+                                        </button>
+                                    </div>
+                                </div>
+                                <input type="hidden" id="delivery-location">
+                                <small id="location-status" class="form-text text-muted">
+                                    We automatically request your live device location for delivery.
+                                </small>
+                                <div id="delivery-map-container" class="mt-2 d-none">
+                                    <div id="delivery-map" style="height: 190px; border-radius: 6px; border: 1px solid #ced4da;"></div>
+                                    <small class="form-text text-muted">Drag the pin or tap the map if you need to fine-tune your exact delivery spot.</small>
+                                </div>
+                            </div>
+                            <div class="text-center mt-3">
+                                <p class="text-muted small">You will be redirected to Paystack to complete your payment
+                                    securely.</p>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-primary" id="confirm-payment-btn">Pay Now</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
+        <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+        <script src="./js/shop.js"></script>
+</body>
+
+</html>

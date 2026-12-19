@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Database Management - Liberty Foods</title>
+    <link rel="icon" type="image/png" href="./IMG/logo.png">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f4f6f9;
+        }
+        .brand {
+            color: rgb(32, 30, 99);
+            font-family: 'Franklin Gothic Medium', 'Arial Narrow', Arial, sans-serif;
+            font-size: 1.5rem;
+            margin: 0;
+        }
+        .kpi-card {
+            border: none;
+            border-radius: 0.75rem;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+        .kpi-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+        }
+        .product-thumb {
+            width: 44px;
+            height: 44px;
+            object-fit: cover;
+            border-radius: 6px;
+        }
+        .table td, .table th {
+            vertical-align: middle;
+        }
+        @media (max-width: 575.98px) {
+            .brand {
+                font-size: 1.1rem;
+            }
+            #admin-user-badge {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-light bg-white shadow-sm px-3 px-md-4 flex-nowrap">
+        <div class="navbar-brand d-flex align-items-center gap-2 mb-0 text-truncate">
+            <img src="./IMG/logo.png" alt="Liberty Foods" width="36" height="36">
+            <span class="brand">LIBERTY FOODS <small class="text-muted fs-6 d-none d-sm-inline">| Admin Portal</small></span>
+        </div>
+        <div class="ms-auto d-flex align-items-center gap-2 flex-shrink-0">
+            <span id="admin-user-badge" class="badge bg-light text-dark border d-none py-2 px-3"></span>
+            <button id="open-change-password-btn" class="btn btn-outline-secondary btn-sm d-none" title="Change Password">
+                <i class="fas fa-key"></i><span class="d-none d-sm-inline ms-1">Password</span>
+            </button>
+            <button id="admin-logout-btn" class="btn btn-outline-danger btn-sm d-none" title="Logout">
+                <i class="fas fa-sign-out-alt"></i><span class="d-none d-sm-inline ms-1">Logout</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Login View -->
+    <div id="admin-login-section" class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-md-5 col-lg-4">
+                <div class="card shadow border-0 rounded-3">
+                    <div class="card-body p-4">
+                        <div class="text-center mb-4">
+                            <i class="fas fa-database fa-2x text-primary mb-2"></i>
+                            <h4 class="mb-1">Admin Sign In</h4>
+                            <p class="text-muted small mb-0">Sign in with an admin account to manage products, orders, users, and feedback.</p>
+                        </div>
+                        <div id="login-error" class="alert alert-danger py-2 small d-none"></div>
+                        <form id="admin-login-form">
+                            <div class="mb-3">
+                                <label for="admin-email" class="form-label small fw-semibold">Email</label>
+                                <input type="email" id="admin-email" class="form-control" placeholder="admin@libertyfoods.com" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="admin-password" class="form-label small fw-semibold">Password</label>
+                                <input type="password" id="admin-password" class="form-control" placeholder="Enter password" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Sign In</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard View -->
+    <div id="admin-dashboard-section" class="container-fluid px-4 py-4 d-none">
+        <div id="global-alert" class="alert d-none alert-dismissible fade show" role="alert">
+            <span id="global-alert-text"></span>
+            <button type="button" class="btn-close" id="close-alert-btn"></button>
+        </div>
+
+        <!-- KPI Row -->
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3">
+                <div class="card kpi-card p-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="kpi-icon bg-primary bg-opacity-10 text-primary"><i class="fas fa-box"></i></div>
+                        <div>
+                            <div class="text-muted small">Products</div>
+                            <div class="h4 mb-0" id="kpi-products">0</div>
+                            <div class="small text-muted" id="kpi-low-stock">0 low stock</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="card kpi-card p-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="kpi-icon bg-success bg-opacity-10 text-success"><i class="fas fa-coins"></i></div>
+                        <div>
+                            <div class="text-muted small">Total Revenue</div>
+                            <div class="h4 mb-0" id="kpi-revenue">GH₵0.00</div>
+                            <div class="small text-muted" id="kpi-orders-count">0 orders</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="card kpi-card p-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="kpi-icon bg-info bg-opacity-10 text-info"><i class="fas fa-users"></i></div>
+                        <div>
+                            <div class="text-muted small">Registered Users</div>
+                            <div class="h4 mb-0" id="kpi-users">0</div>
+                            <div class="small text-muted" id="kpi-users-verified">0 verified</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="card kpi-card p-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="kpi-icon bg-warning bg-opacity-10 text-warning"><i class="fas fa-comments"></i></div>
+                        <div>
+                            <div class="text-muted small">Customer Feedback</div>
+                            <div class="h4 mb-0" id="kpi-feedback">0</div>
+                            <div class="small text-muted" id="kpi-db-status">SQLite Connected</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-header bg-white border-bottom-0 pt-3 px-3">
+                <ul class="nav nav-tabs card-header-tabs" id="adminTabs" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-products" type="button">
+                            <i class="fas fa-boxes me-1"></i> Products
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-orders" type="button">
+                            <i class="fas fa-receipt me-1"></i> Orders
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-users" type="button">
+                            <i class="fas fa-user-cog me-1"></i> Users
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-feedback" type="button">
+                            <i class="fas fa-comment-dots me-1"></i> Feedback
+                        </button>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="card-body tab-content p-4">
+                <!-- Products Tab -->
+                <div class="tab-pane fade show active" id="tab-products">
+                    <div class="row g-2 mb-3 align-items-center">
+                        <div class="col-md-5">
+                            <input type="text" id="admin-product-search" class="form-control form-control-sm" placeholder="Search products by name, category, description...">
+                        </div>
+                        <div class="col-md-3">
+                            <select id="admin-category-filter" class="form-select form-select-sm">
+                                <option value="All">All Categories</option>
+                                <option value="Poultry">Poultry</option>
+                                <option value="Meat">Meat</option>
+                                <option value="Seafood">Seafood</option>
+                                <option value="Processed">Processed</option>
+                                <option value="General">General</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 text-md-end">
+                            <button class="btn btn-primary btn-sm" id="open-add-product-btn">
+                                <i class="fas fa-plus me-1"></i> Add Product
+                            </button>
+                            <button class="btn btn-outline-secondary btn-sm ms-1" id="refresh-all-btn">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Product</th>
+                                    <th>Category</th>
+                                    <th>Price (GH₵)</th>
+                                    <th>Stock</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="products-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Orders Tab -->
+                <div class="tab-pane fade" id="tab-orders">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="mb-0 text-muted">All Customer Orders</h6>
+                        <button class="btn btn-outline-secondary btn-sm" id="refresh-orders-btn">
+                            <i class="fas fa-sync-alt me-1"></i> Refresh
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Order #</th>
+                                    <th>Customer</th>
+                                    <th>Delivery Location</th>
+                                    <th>Items</th>
+                                    <th>Reference</th>
+                                    <th>Total</th>
+                                    <th>Status</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody id="orders-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Users Tab -->
+                <div class="tab-pane fade" id="tab-users">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="mb-0 text-muted">Registered Accounts &amp; Admin Logins</h6>
+                        <div>
+                            <button class="btn btn-outline-primary btn-sm me-1" id="open-google-config-btn">
+                                <i class="fab fa-google me-1"></i> Google Sign-In Setup
+                            </button>
+                            <button class="btn btn-primary btn-sm me-1" id="open-generate-admin-btn">
+                                <i class="fas fa-user-shield me-1"></i> Generate Admin Login
+                            </button>
+                            <button class="btn btn-outline-secondary btn-sm" id="refresh-users-btn">
+                                <i class="fas fa-sync-alt me-1"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>Role</th>
+                                    <th>Verified</th>
+                                    <th>Orders</th>
+                                    <th>Total Spent</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="users-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Feedback Tab -->
+                <div class="tab-pane fade" id="tab-feedback">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="mb-0 text-muted">Customer Feedback Messages</h6>
+                        <button class="btn btn-outline-secondary btn-sm" id="refresh-feedback-btn">
+                            <i class="fas fa-sync-alt me-1"></i> Refresh
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Customer</th>
+                                    <th>Message</th>
+                                    <th>Date</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="feedback-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Create/Edit Modal -->
+    <div class="modal fade" id="productModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="product-form">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="productModalTitle">Add Product</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="prod-id">
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Product Name</label>
+                            <input type="text" id="prod-name" class="form-control" required>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Category</label>
+                                <select id="prod-category" class="form-select">
+                                    <option value="Poultry">Poultry</option>
+                                    <option value="Meat">Meat</option>
+                                    <option value="Seafood">Seafood</option>
+                                    <option value="Processed">Processed</option>
+                                    <option value="General">General</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Price (GH₵)</label>
+                                <input type="number" step="0.01" min="0" id="prod-price" class="form-control" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Stock</label>
+                                <input type="number" min="0" id="prod-stock" class="form-control" value="50" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Product Image</label>
+                            <div class="d-flex align-items-center gap-3">
+                                <img id="prod-image-preview" src="./IMG/logo.png" alt="Preview" class="product-thumb border">
+                                <div class="flex-grow-1">
+                                    <input type="file" id="prod-image-file" class="form-control form-control-sm" accept="image/png,image/jpeg,image/webp,image/gif">
+                                    <div class="form-text" id="prod-image-filename">Upload a PNG, JPG, WEBP, or GIF image (max 5 MB).</div>
+                                </div>
+                            </div>
+                            <input type="hidden" id="prod-image" value="./IMG/logo.png">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Description</label>
+                            <textarea id="prod-description" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="form-check">
+                            <input type="checkbox" id="prod-active" class="form-check-input" checked>
+                            <label class="form-check-label small" for="prod-active">Active (visible in shop)</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Product</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Generate Admin Login Modal -->
+    <div class="modal fade" id="generateAdminModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="generate-admin-form">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="fas fa-user-shield me-2 text-primary"></i>Generate Admin Login</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Admin Name</label>
+                            <input type="text" id="gen-admin-name" class="form-control" placeholder="e.g. Store Manager" value="Store Manager" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Admin Email (leave blank to auto-generate)</label>
+                            <input type="email" id="gen-admin-email" class="form-control" placeholder="e.g. manager@libertyfoods.com">
+                        </div>
+                        <div id="generated-creds-box" class="alert alert-success d-none">
+                            <div class="fw-bold mb-1">Admin Account Created (copy password now — shown once):</div>
+                            <div class="small"><strong>Email:</strong> <code id="gen-result-email"></code></div>
+                            <div class="small mt-1"><strong>Password:</strong> <code id="gen-result-password"></code></div>
+                            <button type="button" id="copy-generated-creds-btn" class="btn btn-sm btn-outline-success mt-2">
+                                <i class="fas fa-copy me-1"></i> Copy Credentials
+                            </button>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Generate Credentials</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Change Password Modal -->
+    <div class="modal fade" id="changePasswordModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="change-password-form">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="fas fa-key me-2 text-primary"></i>Change Admin Password</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Current Password</label>
+                            <input type="password" id="cp-current" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">New Password (min 8 chars)</label>
+                            <input type="password" id="cp-new" class="form-control" minlength="8" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Update Password</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Google Sign-In Config Modal -->
+    <div class="modal fade" id="googleConfigModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="google-config-form">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="fab fa-google me-2 text-primary"></i>Google Sign-In Setup</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted">
+                            Paste your Google OAuth 2.0 Web Client ID from Google Cloud Console (with Authorized JavaScript Origin set to your Shop Portal URL) to enable Google Sign-In on the Shop login page.
+                        </p>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Google OAuth Client ID</label>
+                            <input type="text" id="google-client-id-input" class="form-control" placeholder="1234567890-abc123.apps.googleusercontent.com">
+                            <div class="form-text">Leave blank and save to disable Google Sign-In.</div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Configuration</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="./js/admin.js"></script>
+</body>
+</html>
