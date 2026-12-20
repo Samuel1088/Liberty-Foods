@@ -341,6 +341,12 @@ function applyBaseSecurity(app, allowedOrigins, extraBlockedPrefixes = [], { all
         return callback(new Error('Origin not allowed by CORS'));
     }));
 
+    app.use('/api', (req, res, next) => {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        next();
+    });
+
     app.use(express.json({ limit: '100kb' }));
 
     app.use((req, res, next) => {
@@ -493,6 +499,25 @@ shopApp.get('/shop.html', (req, res) => sendHtmlFile(res, 'Shop.html'));
 shopApp.get('/success.html', (req, res) => sendHtmlFile(res, 'success.html'));
 shopApp.get('/project.html', (req, res) => sendHtmlFile(res, 'project.html'));
 shopApp.get('/Official_page.html', (req, res) => sendHtmlFile(res, 'Official_page.html'));
+
+shopApp.get('/api/health', apiLimiter, async (req, res) => {
+    try {
+        await db.initializeDatabase();
+        const host = db.getPostgresHost();
+        const pgFingerprint = host ? crypto.createHash('sha256').update(host).digest('hex').slice(0, 10) : null;
+        res.json({
+            ok: true,
+            portal: 'shop',
+            database: db.IS_POSTGRES ? 'postgres' : 'sqlite',
+            envKey: db.POSTGRES_ENV_KEY || null,
+            pgFingerprint,
+            blobEnabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN)
+        });
+    } catch (error) {
+        console.error('Shop health error:', error.message);
+        res.status(500).json({ ok: false, portal: 'shop', database: db.IS_POSTGRES ? 'postgres' : 'sqlite', message: 'Database connection failed' });
+    }
+});
 
 shopApp.get('/api/auth/config', apiLimiter, (req, res) => {
     const googleClientId = getGoogleClientId();
@@ -1040,6 +1065,25 @@ attachPublicAssetsAndUploads(adminApp);
 adminApp.get('/', (req, res) => sendHtmlFile(res, 'admin.html'));
 adminApp.get('/admin', (req, res) => sendHtmlFile(res, 'admin.html'));
 adminApp.get('/admin.html', (req, res) => sendHtmlFile(res, 'admin.html'));
+
+adminApp.get('/api/health', adminLimiter, async (req, res) => {
+    try {
+        await db.initializeDatabase();
+        const host = db.getPostgresHost();
+        const pgFingerprint = host ? crypto.createHash('sha256').update(host).digest('hex').slice(0, 10) : null;
+        res.json({
+            ok: true,
+            portal: 'admin',
+            database: db.IS_POSTGRES ? 'postgres' : 'sqlite',
+            envKey: db.POSTGRES_ENV_KEY || null,
+            pgFingerprint,
+            blobEnabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN)
+        });
+    } catch (error) {
+        console.error('Admin health error:', error.message);
+        res.status(500).json({ ok: false, portal: 'admin', database: db.IS_POSTGRES ? 'postgres' : 'sqlite', message: 'Database connection failed' });
+    }
+});
 
 adminApp.get('/api/auth/config', adminLimiter, adminAuthMiddleware, (req, res) => {
     const googleClientId = getGoogleClientId();

@@ -109,6 +109,21 @@ async function checkSession() {
 
 async function loadStats() {
     const { stats } = await apiFetch('/admin/stats');
+    const bar = document.getElementById('db-status-bar');
+    const badge = document.getElementById('db-status-badge');
+    const detail = document.getElementById('db-status-detail');
+    if (bar && badge && detail) {
+        bar.classList.remove('d-none');
+        if (stats.isPostgres) {
+            badge.className = 'badge bg-success';
+            badge.textContent = 'Shared Postgres DB';
+            detail.textContent = stats.dbPath;
+        } else {
+            badge.className = 'badge bg-warning text-dark';
+            badge.textContent = 'Local SQLite';
+            detail.textContent = stats.dbPath;
+        }
+    }
     document.getElementById('kpi-products').textContent = stats.products.total;
     document.getElementById('kpi-low-stock').textContent = `${stats.products.low_stock} low stock (≤ 10)`;
     document.getElementById('kpi-revenue').textContent = `GH₵${Number(stats.orders.revenue).toFixed(2)}`;

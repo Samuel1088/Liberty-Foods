@@ -3,14 +3,64 @@ const path = require('path');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 
+function resolvePostgresConfig() {
+    const cleanValue = val => String(val || '').trim().replace(/^['"]|['"]$/g, '').trim();
+    const isPgUrl = val => val.startsWith('postgres://') || val.startsWith('postgresql://');
+
+    const directKeys = [
+        'DATABASE_URL',
+        'POSTGRES_URL',
+        'DATABASE_URL_POOLED',
+        'POSTGRES_PRISMA_URL',
+        'DATABASE_URL_UNPOOLED',
+        'POSTGRES_URL_NON_POOLING',
+        'NEON_DATABASE_URL',
+        'STORAGE_DATABASE_URL',
+        'STORAGE_POSTGRES_URL'
+    ];
+    for (const key of directKeys) {
+        const val = cleanValue(process.env[key]);
+        if (isPgUrl(val)) return { connectionString: val, envKey: key };
+    }
+
+    const dynamicKey = Object.keys(process.env).find(key =>
+        /(_DATABASE_URL|_POSTGRES_URL|_DATABASE_URL_POOLED|_DATABASE_URL_UNPOOLED|_POSTGRES_PRISMA_URL)$/i.test(key) &&
+        isPgUrl(cleanValue(process.env[key]))
+    );
+    if (dynamicKey) {
+        return { connectionString: cleanValue(process.env[dynamicKey]), envKey: dynamicKey };
+    }
+
+    if (process.env.PGHOST && process.env.PGUSER && process.env.PGPASSWORD && process.env.PGDATABASE) {
+        const host = cleanValue(process.env.PGHOST);
+        const user = encodeURIComponent(cleanValue(process.env.PGUSER));
+        const pass = encodeURIComponent(cleanValue(process.env.PGPASSWORD));
+        const dbName = encodeURIComponent(cleanValue(process.env.PGDATABASE));
+        return {
+            connectionString: `postgresql://${user}:${pass}@${host}/${dbName}?sslmode=require`,
+            envKey: 'PGHOST/PGUSER/PGPASSWORD/PGDATABASE'
+        };
+    }
+
+    return { connectionString: '', envKey: null };
+}
+
 const IS_VERCEL = Boolean(process.env.VERCEL);
-const POSTGRES_CONNECTION_STRING = (
-    process.env.DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    process.env.DATABASE_URL_POOLED ||
-    ''
-).trim();
+const { connectionString: POSTGRES_CONNECTION_STRING, envKey: POSTGRES_ENV_KEY } = resolvePostgresConfig();
 const IS_POSTGRES = Boolean(POSTGRES_CONNECTION_STRING);
+
+function getPostgresHost() {
+    if (!POSTGRES_CONNECTION_STRING) return null;
+    try {
+        return new URL(POSTGRES_CONNECTION_STRING).hostname;
+    } catch {
+        return null;
+    }
+}
+
+if (IS_VERCEL && !IS_POSTGRES) {
+    console.warn('[Database Warning] No Postgres connection variable detected on Vercel; using ephemeral /tmp SQLite.');
+}
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const DB_PATH = process.env.DB_PATH || (IS_VERCEL ? path.join('/tmp', 'libertyfoods.db') : path.join(DATA_DIR, 'libertyfoods.db'));
@@ -1088,8 +1138,13 @@ async function getDashboardStats() {
             'SELECT id, name, category, stock, price FROM products WHERE stock <= 10 ORDER BY stock ASC'
         );
 
+        const host = getPostgresHost();
         return {
-            dbPath: 'Neon Postgres (connected via DATABASE_URL)',
+            backend: 'postgres',
+            isPostgres: true,
+            envKey: POSTGRES_ENV_KEY,
+            pgHost: host,
+            dbPath: `Neon Postgres${host ? ` (${host})` : ''} via ${POSTGRES_ENV_KEY}`,
             products,
             orders,
             users,
@@ -1106,6 +1161,10 @@ async function getDashboardStats() {
     const lowStockProducts = db.prepare('SELECT id, name, category, stock, price FROM products WHERE stock <= 10 ORDER BY stock ASC').all();
 
     return {
+        backend: 'sqlite',
+        isPostgres: false,
+        envKey: null,
+        pgHost: null,
         dbPath: DB_PATH,
         products,
         orders,
@@ -1133,6 +1192,8 @@ module.exports = {
         return IS_POSTGRES ? null : getSqliteDb();
     },
     IS_POSTGRES,
+    POSTGRES_ENV_KEY,
+    getPostgresHost,
     DB_PATH,
     initializeDatabase,
     findUserByEmail,

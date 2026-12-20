@@ -565,7 +565,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (category && category !== 'All') params.set('category', category);
 
         try {
-            const res = await fetch(`${API_URL}/products?${params.toString()}`);
+            const res = await fetch(`${API_URL}/products?${params.toString()}`, { cache: 'no-store' });
             const data = await res.json();
             if (!data.success) throw new Error(data.message || 'Failed to load products');
 
