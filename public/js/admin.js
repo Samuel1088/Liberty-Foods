@@ -55,10 +55,21 @@ async function apiFetch(endpoint, options = {}) {
     const token = getToken();
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
-    const data = await res.json();
+    const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers, cache: 'no-store' });
+    const text = await res.text();
+    let data = {};
+    try {
+        data = text ? JSON.parse(text) : {};
+    } catch {
+        data = {};
+    }
     if (!res.ok) {
-        throw new Error(data.message || 'Request failed');
+        if (res.status === 401 && endpoint !== '/login') {
+            localStorage.removeItem('authToken');
+            localStorage.removeItem('currentUser');
+            showLoginView(data.message || 'Session expired. Please sign in again.');
+        }
+        throw new Error(data.message || `Request failed (${res.status})`);
     }
     return data;
 }
@@ -308,14 +319,32 @@ async function uploadProductImageFile(file) {
         },
         body: file
     });
-    const data = await res.json();
+    const text = await res.text();
+    let data = {};
+    try {
+        data = text ? JSON.parse(text) : {};
+    } catch {
+        data = {};
+    }
     if (!res.ok) {
-        throw new Error(data.message || 'Image upload failed');
+        throw new Error(data.message || `Image upload failed (${res.status})`);
     }
     return data.imageUrl;
 }
 
+function setProductModalError(message = '') {
+    const el = document.getElementById('product-modal-error');
+    if (!el) return;
+    if (message) {
+        el.textContent = message;
+        el.classList.remove('d-none');
+    } else {
+        el.classList.add('d-none');
+    }
+}
+
 function openAddProduct() {
+    setProductModalError('');
     document.getElementById('productModalTitle').textContent = 'Add Product';
     document.getElementById('prod-id').value = '';
     document.getElementById('prod-name').value = '';
@@ -331,6 +360,7 @@ function openAddProduct() {
 function openEditProduct(id) {
     const p = cachedProducts.find(item => item.id === id);
     if (!p) return;
+    setProductModalError('');
     document.getElementById('productModalTitle').textContent = `Edit Product #${p.id}`;
     document.getElementById('prod-id').value = p.id;
     document.getElementById('prod-name').value = p.name;
@@ -577,8 +607,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('product-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        setProductModalError('');
         const id = document.getElementById('prod-id').value;
         const fileInput = document.getElementById('prod-image-file');
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        const originalText = submitBtn ? submitBtn.textContent : 'Save Product';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Saving...';
+        }
 
         try {
             let imageUrl = document.getElementById('prod-image').value.trim() || './IMG/logo.png';
@@ -612,7 +649,13 @@ document.addEventListener('DOMContentLoaded', () => {
             productModal.hide();
             await Promise.all([loadStats(), loadProducts()]);
         } catch (err) {
+            setProductModalError(err.message);
             showAlert(err.message, 'danger');
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalText;
+            }
         }
     });
 

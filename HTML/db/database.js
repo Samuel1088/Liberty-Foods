@@ -333,10 +333,10 @@ async function initPostgresSchemaAndSeed() {
                 [p.id, p.name, p.category, p.price, p.stock, p.image_url, p.description]
             );
         }
-        await sql.query(
-            `SELECT setval(pg_get_serial_sequence('products', 'id'), COALESCE((SELECT MAX(id) FROM products), 1), true)`
-        );
     }
+    await sql.query(
+        `SELECT setval(pg_get_serial_sequence('products', 'id'), COALESCE((SELECT MAX(id) FROM products), 1), true)`
+    );
 
     const [{ count: adminCount }] = await sql.query("SELECT COUNT(*)::int AS count FROM users WHERE role = 'admin'");
     if (adminCount === 0) {
